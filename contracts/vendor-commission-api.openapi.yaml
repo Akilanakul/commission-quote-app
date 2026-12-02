@@ -1,0 +1,180 @@
+openapi: 3.0.3
+info:
+  title: Third-Party Vendor Commission Quote API
+  version: 1.0.0
+  description: >
+    Spec-first, language-agnostic contract for the external third-party Commission Quote API.
+    Field names, riskBand enum values, and api-key authentication reflect the agreed contract.
+    Positive numeric bounds are typed assumptions documented in the README to confirm with the vendor.
+  license:
+    name: Proprietary
+    url: https://api.commission-vendor.internal/terms
+servers:
+  - url: https://api.commission-vendor.internal
+    description: External third-party vendor API (override locally via VENDOR_API_URL)
+security:
+  - ApiKeyAuth: []
+paths:
+  /health:
+    get:
+      operationId: getVendorHealth
+      summary: Vendor service health check
+      description: Returns basic operational status for health probes.
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorHealthResponse'
+  /quotes:
+    post:
+      operationId: createCommissionQuote
+      summary: Generate a commission quote
+      description: Calculates a commission rate and total commission for a loan application.
+      parameters:
+        - name: x-request-id
+          in: header
+          required: false
+          description: Optional correlation ID propagated by callers for distributed tracing.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VendorQuoteRequest'
+      responses:
+        '200':
+          description: Commission quote generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorQuoteResponse'
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorErrorResponse'
+        '401':
+          description: Missing or invalid api-key header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorErrorResponse'
+        '500':
+          description: Unexpected vendor internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorErrorResponse'
+        '503':
+          description: Transient vendor outage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorErrorResponse'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: api-key
+  schemas:
+    VendorRiskBand:
+      type: string
+      enum:
+        - LOW
+        - MEDIUM
+        - HIGH
+    VendorHealthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - service
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: mock-vendor-api
+    VendorQuoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - loanAmount
+        - loanTermInMonths
+        - riskBand
+      properties:
+        loanAmount:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+          description: Positive loan principal amount.
+          example: 250000
+        loanTermInMonths:
+          type: integer
+          minimum: 1
+          description: Positive whole number of months for the loan term.
+          example: 60
+        riskBand:
+          $ref: '#/components/schemas/VendorRiskBand'
+    VendorQuoteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - quoteId
+        - commissionRate
+        - totalCommission
+      properties:
+        quoteId:
+          type: string
+          minLength: 1
+          description: Unique identifier for the generated quote.
+          example: qt_9f1c2e8a-4d3b-4c5e-9a1b-2c3d4e5f6a7b
+        commissionRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Decimal commission rate (for example, 0.025 represents 2.50%).
+          example: 0.0275
+        totalCommission:
+          type: number
+          minimum: 0
+          description: Total commission amount rounded to 2 decimal places.
+          example: 6875
+    VendorErrorDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+          example: loanAmount
+        message:
+          type: string
+          example: must be > 0
+    VendorErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          example: UNAUTHORIZED
+        message:
+          type: string
+          example: A valid api-key header is required.
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/VendorErrorDetail'

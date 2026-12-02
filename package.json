@@ -1,0 +1,31 @@
+{
+  "name": "commission-quote-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lending Platform Commission Quote application with Spec-First OpenAPI vendor contract, BFF, and isolated Mock Vendor API",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "contract:lint": "redocly lint contracts/vendor-commission-api.openapi.yaml",
+    "contract:generate": "npm run generate --workspace=@commission-quote/vendor-contract",
+    "contract:check": "node scripts/check-contract-drift.mjs",
+    "build:packages": "npm run build --workspace=@commission-quote/vendor-contract && npm run build --workspace=@commission-quote/shared",
+    "predev": "npm run build:packages",
+    "dev": "concurrently -n shared,vendor,api,web -c gray,magenta,cyan,green \"npm run dev --workspace=@commission-quote/shared\" \"npm run dev --workspace=@commission-quote/mock-vendor-api\" \"npm run dev --workspace=@commission-quote/api\" \"npm run dev --workspace=@commission-quote/web\"",
+    "build": "npm run build:packages && npm run build --workspace=@commission-quote/mock-vendor-api && npm run build --workspace=@commission-quote/api && npm run build --workspace=@commission-quote/web",
+    "pretypecheck": "npm run build:packages",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "pretest": "npm run build:packages",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^1.34.3",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  }
+}
